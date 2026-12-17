@@ -30,9 +30,9 @@ const getVideoRendition = (inputPath) => {
             output += data.toString()
         })
 
-        ffprobe.stderr.on("error", (e) => {
-            errorOutput += e.toString()
-        })
+        ffprobe.stderr.on("data", (data) => {
+            errorOutput += data.toString();
+        });
 
         ffprobe.on("error", reject)
 
@@ -58,11 +58,11 @@ const getVideoRendition = (inputPath) => {
 const getSupportedRendition = (originalHeight) => {
     console.log(originalHeight)
     const availableRenditions = [
-        { name: "1080p", height: 1080 },
-        { name: "720p", height: 720 },
-        { name: "480p", height: 480 },
-        { name: "360p", height: 360 },
-        { name: "240p", height: 240 }
+        { name: "1080p", height: 1080, bandwidth: 5500000 },
+        { name: "720p", height: 720, bandwidth: 2800000 },
+        { name: "480p", height: 480, bandwidth: 1400000 },
+        { name: "360p", height: 360, bandwidth: 800000 },
+        { name: "240p", height: 240, bandwidth: 400000 }
     ];
     return availableRenditions.filter(rendition => rendition.height <= originalHeight)
 }
@@ -87,7 +87,7 @@ export const processVideo = async (filename) => {
 
             const outputFolder = path.join(videoOutputDir,rendition.name)
             console.info(outputFolder,"=============outputFolder")
-            const ffmpeg = generateStreamFiles(inputPath, outputFolder)
+            const ffmpeg = generateStreamFiles(inputPath, outputFolder, rendition.height)
             return new Promise((resolve, reject) => {
                 ffmpeg.stdout.on("data", (data)=>{
                     console.log(data.toString())
@@ -98,6 +98,8 @@ export const processVideo = async (filename) => {
                 ffmpeg.on("close", (code)=>{
                     if(code === 0)
                         resolve({
+                            name: rendition.name,
+                            bandwidth: rendition.bandwidth,
                             playlist: `${videoName}/${rendition.name}/index.m3u8`
                         });
                     else
@@ -108,20 +110,39 @@ export const processVideo = async (filename) => {
             })
         })
     )
+    generateMasterPlaylist(videoOutputDir, renditions)
 
     return {
         message: "Video Processing Successfully!",
+        masterPlaylist: `${videoName}/master.m3u8`,
         platList
     }
 }
 
+const generateMasterPlaylist = (outputFolder, renditions) => {
+    console.log(outputFolder,"========outputFolder")
 
-const generateStreamFiles = (inputPath, outputFolder) => {
+    let masterContent = "#EXTM3U\n";
+    masterContent += "#EXT-X-VERSION:3\n\n";
+
+    renditions.forEach(rendition  => {
+        masterContent += `#EXT-X-STREAM-INF:BANDWIDTH=${rendition.bandwidth}\n`
+        masterContent += `${rendition.name}/index.m3u8\n\n`
+    });
+    console.log(masterContent,"===========masterContent")
+
+    const masterPath = path.join(outputFolder, "master.m3u8")
+    fs.writeFileSync(masterPath, masterContent)
+    console.log("Master Playlist created: ", masterPath)
+}
+
+
+const generateStreamFiles = (inputPath, outputFolder, height) => {
 
     fs.mkdirSync(outputFolder, { recursive: true })       // create output directories programatically
     const args = [
         "-i", inputPath,
-        "-vf", "scale=-2:1080",
+        "-vf", `scale=-2:${height}`,
         "-c:v", "libx264",
         "-preset", "veryfast",
         "-b:v", "5000k",
@@ -137,7 +158,6 @@ const generateStreamFiles = (inputPath, outputFolder) => {
     ];
 
     const ffmpeg = spawn("ffmpeg", args)    // Node.js, start FFmpeg and execute these video-processing instructions
-
     return ffmpeg
 }
 

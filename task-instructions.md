@@ -89,3 +89,28 @@ Step 9: Start the container with volumes for Video or input and Output
     2. docker rm  <containern_name> : docker rm video-processor
     3. docker run -d --name video-processor -p 3000:3000 -v "${PWD}/src:/app/src" -v "${PWD}/videos:/app/videos" -v "${PWD}/output:/app/output" video-processing-service
 
+Step 10: One HLS playlist per rendition
+  - Take video file name as input
+  - As the video files are stored in /videos folder, check and locate the file and get the complete file path.
+  - Get video metadata (codec_type, codec_name, width, height, bit_rate) from the selected video, using 
+      spawn("ffprobe", video_meta_args)     // arguments are in ffprobe-instructions.md
+  - Filter the video stream properties based on codec_type = video and get the height of it.
+  - Then filter supported renditions based on stream height.
+      const availableRenditions = [
+          { name: "1080p", height: 1080, bandwidth: 5500000 },
+          { name: "720p", height: 720, bandwidth: 2800000 },
+          { name: "480p", height: 480, bandwidth: 1400000 },
+          { name: "360p", height: 360, bandwidth: 800000 },
+          { name: "240p", height: 240, bandwidth: 400000 }
+      ]
+    if the video stream height is 480 then filter results are all properties(name, height, bandwidth) which are from 480, 360, 280.
+  - Now dynamically generate the stream files those will load based on network latency.
+  - In order to generate the stream files for filtered renditions, I iterate through each rendition then make directoy for each rendition.
+      fs.mkdirSync(outputFolder, { recursive: true })
+  - Then FFmpeg start process to create segments using inputpath, height and save them into the output folder along with rendition playlist (.ts) file:
+      const ffmpeg = spawn("ffmpeg", args) // arguments are in ffmpeg-instructions.md
+  - Track through all streaming convertions using Promise and resolve each one with FFmpeg code status.
+  - Right now, if any stream generation fails it rejects that process and continue the process which is already initialized. But sends the response immediatly if any process rejected. Meaning even the response got failed but still process will be going on. - PENDING TO COLLECT ALL RESPONSE AND RETURN RESPONSE AFTER EVERYTHING IS DONE.
+  - Next step is to create a Master playlist. The master playlist is important because it tells the video player which quality levels are available.
+  - Generate master.m3u8 using the completed rendition information.
+  - Return the master playlist path in the API response.
