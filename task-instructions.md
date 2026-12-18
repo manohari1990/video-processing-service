@@ -67,13 +67,13 @@ Step 6: Write Docker file with following:
 ]
 
 Step 7: Build the Docker image:
-    docker build -t video-processing-service .
+    > docker build -t video-processing-service .
 
 Step 8: Verify FFmpeg inside Docker
-    docker run --rm video-processing-service ffmpeg -version
+    > docker run --rm video-processing-service ffmpeg -version
 
 Step 9: Start the container with volumes for Video or input and Output
-      docker run -d --name video-processor -p 3000:3000 -v "${PWD}/src:/app/src" -v "${PWD}/videos:/app/videos" -v "${PWD}/output:/app/output" video-processing-service
+      > docker run -d --name video-processor -p 3000:3000 -v "${PWD}/src:/app/src" -v "${PWD}/videos:/app/videos" -v "${PWD}/output:/app/output" video-processing-service
     This maps:
     Windows folder |  Container folder
     ----------------------------------
@@ -107,10 +107,30 @@ Step 10: One HLS playlist per rendition
   - Now dynamically generate the stream files those will load based on network latency.
   - In order to generate the stream files for filtered renditions, I iterate through each rendition then make directoy for each rendition.
       fs.mkdirSync(outputFolder, { recursive: true })
+
   - Then FFmpeg start process to create segments using inputpath, height and save them into the output folder along with rendition playlist (.ts) file:
       const ffmpeg = spawn("ffmpeg", args) // arguments are in ffmpeg-instructions.md
+
   - Track through all streaming convertions using Promise and resolve each one with FFmpeg code status.
   - Right now, if any stream generation fails it rejects that process and continue the process which is already initialized. But sends the response immediatly if any process rejected. Meaning even the response got failed but still process will be going on. - PENDING TO COLLECT ALL RESPONSE AND RETURN RESPONSE AFTER EVERYTHING IS DONE.
   - Next step is to create a Master playlist. The master playlist is important because it tells the video player which quality levels are available.
   - Generate master.m3u8 using the completed rendition information.
-  - Return the master playlist path in the API response.
+  - Return the master playlist path along with all renditions path in the API response.
+
+Step 11: In order to test the streaming, I created new react app with HLS support:
+  - Create new react app with react template
+      > npm create vite@latest video-hls-demo -- --template react
+      > cd video-hls-demo && npm install
+  - Install hls.js dependency - HLS.js is a JavaScript library that implements an HTTP Live Streaming client. HLS.js streams media into a standard HTML `<video>` element, which handles decoding, rendering, playback, and seeking. Control playback through the [`HTMLMediaElement`] API, and use HLS.js to load assets, choose quality levels and tracks, and listen for streaming events.
+      > npm install hls.js
+  - In order to initialize instance of HLS stream
+    hls = new Hls({
+        startLevel: -1
+    })
+  - hls.loadSource("<src_url>:String"), to load the master playlist
+  - hls.attachDedia(<video>:Object), reference of the video tag
+  - We can read different events from HLS to track the stream if any interuption:
+    > Hls.Events.MANIFEST_PARSED  // play the stream here
+    > Hls.Events.LEVEL_SWITCHED
+    > Hls.Events.FRAG_BUFFERED
+  - hls.destroy(), To destroy the instance after stream completes.

@@ -1,9 +1,14 @@
 import express from 'express';
-import {processVideo} from './services/videoService.js'
+import cors from "cors";
+import {processVideo} from './services/videoService.js';
 
 const app = express()
 
+app.use(cors({
+    origin: "http://localhost:5173"
+}));
 app.use(express.json())
+app.use("/output", express.static("/app/output"));
 
 app.get('/health', (req, res)=>{
     res.status(200).json({
