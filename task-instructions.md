@@ -1,12 +1,15 @@
 
 
 Step 1: Download a video file from S3 bucket using following command:
-  aws s3 cp "s3://netflix-videos-870329291306-ap-south-1-an/clips/ScreenRecording_12-06-2026 00-42-59_1.mp4" "./videos/movie1.mp4"
+   
+    aws s3 cp "s3://netflix-videos-870329291306-ap-south-1-an/clips/ScreenRecording_12-06-2026 00-42-59_1.mp4" "./videos/movie1.mp4"
 
 Step 2: Create different video quality directories
-  ffmpeg -i ".\videos\movie1.mp4" -vf "scale=-2:1080" -c:v libx264 -preset veryfast -b:v 5000k -c:a aac -b:a 128k -force_key_frames "expr:gte(t,n_forced*4)" -f hls -hls_time 4 -hls_playlist_type vod -hls_segment_filename ".\output\1080p\segment_%03d.ts" ".\output\1080p\index.m3u8"
+
+      ffmpeg -i ".\videos\movie1.mp4" -vf "scale=-2:1080" -c:v libx264 -preset veryfast -b:v 5000k -c:a aac -b:a 128k -force_key_frames "expr:gte(t,n_forced*4)" -f hls -hls_time 4 -hls_playlist_type vod -hls_segment_filename ".\output\1080p\segment_%03d.ts" ".\output\1080p\index.m3u8"
 
 Step 3: Make folder structure
+    
     video-processing-service/
       ├── src/
       ├── videos/
@@ -49,32 +52,36 @@ Step 5: Create a Node.js video-processing project. Following is the folder struc
       └── package.json
 
 Step 6: Write Docker file with following:
-[
-      FROM node:24-bookworm-slim
-      # Install FFmpeg
-      RUN apt-get update && \
-          apt-get install -y ffmpeg && \
-          rm -rf /var/lib/apt/lists/*
-      WORKDIR /app
-      # Copy dependency definitions
-      COPY package*.json ./
-      # Install production dependencies
-      RUN npm install --omit=dev
-      # Copy application source
-      COPY src ./src
-      EXPOSE 3000
-      CMD ["node", "src/server.js"]
-]
+
+    [
+          FROM node:24-bookworm-slim
+          # Install FFmpeg
+          RUN apt-get update && \
+              apt-get install -y ffmpeg && \
+              rm -rf /var/lib/apt/lists/*
+          WORKDIR /app
+          # Copy dependency definitions
+          COPY package*.json ./
+          # Install production dependencies
+          RUN npm install --omit=dev
+          # Copy application source
+          COPY src ./src
+          EXPOSE 3000
+          CMD ["node", "src/server.js"]
+    ]
 
 Step 7: Build the Docker image:
+         
     > docker build -t video-processing-service .
 
 Step 8: Verify FFmpeg inside Docker
+    
     > docker run --rm video-processing-service ffmpeg -version
 
 Step 9: Start the container with volumes for Video or input and Output
-      > docker run -d --name video-processor -p 3000:3000 -v "${PWD}/src:/app/src" -v "${PWD}/videos:/app/videos" -v "${PWD}/output:/app/output" video-processing-service
-    This maps:
+      
+       > docker run -d --name video-processor -p 3000:3000 -v "${PWD}/src:/app/src" -v "${PWD}/videos:/app/videos" -v "${PWD}/output:/app/output" video-processing-service
+   This maps:
     Windows folder |  Container folder
     ----------------------------------
     ./videos	     |    /app/videos
@@ -84,7 +91,8 @@ Step 9: Start the container with volumes for Video or input and Output
     Verify container has started or not:
       docker ps
     
-  Note: Debug app through docker:-
+  Note: Debug app through docker:
+
     1. docker stop <containern_name> : docker stop video-processor
     2. docker rm  <containern_name> : docker rm video-processor
     3. docker run -d --name video-processor -p 3000:3000 -v "${PWD}/src:/app/src" -v "${PWD}/videos:/app/videos" -v "${PWD}/output:/app/output" video-processing-service
@@ -93,10 +101,12 @@ Step 10: One HLS playlist per rendition
   - Take video file name as input
   - As the video files are stored in /videos folder, check and locate the file and get the complete file path.
   - Get video metadata (codec_type, codec_name, width, height, bit_rate) from the selected video, using 
-      spawn("ffprobe", video_meta_args)     // arguments are in ffprobe-instructions.md
+   
+        spawn("ffprobe", video_meta_args)     // arguments are in ffprobe-instructions.md
   - Filter the video stream properties based on codec_type = video and get the height of it.
   - Then filter supported renditions based on stream height.
-      const availableRenditions = [
+      
+        const availableRenditions = [
           { name: "1080p", height: 1080, bandwidth: 5500000 },
           { name: "720p", height: 720, bandwidth: 2800000 },
           { name: "480p", height: 480, bandwidth: 1400000 },
@@ -106,10 +116,12 @@ Step 10: One HLS playlist per rendition
     if the video stream height is 480 then filter results are all properties(name, height, bandwidth) which are from 480, 360, 280.
   - Now dynamically generate the stream files those will load based on network latency.
   - In order to generate the stream files for filtered renditions, I iterate through each rendition then make directoy for each rendition.
-      fs.mkdirSync(outputFolder, { recursive: true })
+      
+        fs.mkdirSync(outputFolder, { recursive: true })
 
   - Then FFmpeg start process to create segments using inputpath, height and save them into the output folder along with rendition playlist (.ts) file:
-      const ffmpeg = spawn("ffmpeg", args) // arguments are in ffmpeg-instructions.md
+     
+        const ffmpeg = spawn("ffmpeg", args) // arguments are in ffmpeg-instructions.md
 
   - Track through all streaming convertions using Promise and resolve each one with FFmpeg code status.
   - Right now, if any stream generation fails it rejects that process and continue the process which is already initialized. But sends the response immediatly if any process rejected. Meaning even the response got failed but still process will be going on. - PENDING TO COLLECT ALL RESPONSE AND RETURN RESPONSE AFTER EVERYTHING IS DONE.
@@ -124,13 +136,15 @@ Step 11: In order to test the streaming, I created new react app with HLS suppor
   - Install hls.js dependency - HLS.js is a JavaScript library that implements an HTTP Live Streaming client. HLS.js streams media into a standard HTML `<video>` element, which handles decoding, rendering, playback, and seeking. Control playback through the [`HTMLMediaElement`] API, and use HLS.js to load assets, choose quality levels and tracks, and listen for streaming events.
       > npm install hls.js
   - In order to initialize instance of HLS stream
-    hls = new Hls({
-        startLevel: -1
-    })
+    
+        hls = new Hls({
+        startLevel: -1  })
   - hls.loadSource("<src_url>:String"), to load the master playlist
   - hls.attachDedia(<video>:Object), reference of the video tag
   - We can read different events from HLS to track the stream if any interuption:
     > Hls.Events.MANIFEST_PARSED  // play the stream here
     > Hls.Events.LEVEL_SWITCHED
     > Hls.Events.FRAG_BUFFERED
-  - hls.destroy(), To destroy the instance after stream completes.
+  - hls.destroy(), To destroy the instance after stream is completes
+
+

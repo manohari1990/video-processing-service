@@ -1,4 +1,4 @@
-## Video streaming solution:
+## Video Streaming Problem statement:
 
 Imagine someone watching your video:
 - With a fast internet connection, the player can use 720p.
