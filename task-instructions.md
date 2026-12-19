@@ -148,3 +148,32 @@ Step 11: In order to test the streaming, I created new react app with HLS suppor
   - hls.destroy(), To destroy the instance after stream is completes
 
 
+Step 12: As the video files are saved in S3 bucket, I need to get the file locally(in temp folder) then generate renditions.
+
+
+Prod Steps:
+Step 13: Create another service to download the video from s3 bucket and save it into temp folder.
+step 14: Then get the input path of downloaded file and pass it to process video service which will generate reditions and other metadata from the video.
+Step 15: connect docker to AWS services
+
+    docker run -d `
+    --name video-processor `
+    -p 3000:3000 `
+    -v "${PWD}/src:/app/src" `
+    -v "${PWD}/videos:/app/videos" `
+    -v "${PWD}/output:/app/output" `
+    -v "${PWD}/temp:/app/temp" `
+    -v "${env:USERPROFILE}/.aws:/root/.aws:ro" `
+    -e AWS_PROFILE=new-aws `
+    -e AWS_REGION=ap-south-1 `
+    video-processing-service
+
+    Configuration	                    Purpose
+    -v .../.aws:/root/.aws:ro	    Makes your Windows AWS configuration files available inside Docker, read-only.
+    -e AWS_PROFILE=new-aws	        Tells the AWS SDK which profile to use.
+
+Step 16: Verify AWS credentials in docker:
+    docker exec -it video-processor aws sts get-caller-identity
+
+Step 00000000000: Create a SQS event which triggers when a actual video file is uploaded into target folder in S3, in order to initiate the video process task. The above operations to be generated as soon as the video uploaded into S3 bucket specific to a targetted folder(incoming/).
+
