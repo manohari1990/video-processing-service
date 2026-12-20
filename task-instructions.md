@@ -179,12 +179,22 @@ Step 16: Verify AWS credentials in docker:
 Step 17: Create a SQS event which triggers when a actual video file is uploaded into target folder in S3, in order to initiate the video process task. The above operations to be generated as soon as the video uploaded into S3 bucket specific to a targetted folder(incoming/).
 
 step 18: Create a worker in Node.JS to keep receiving the SQS messages. Provide QUEUE_URL inside ReceiveMessageCommand of AWS SDK method, identify the event type that is created for ObjectCreated event in S3.
+
 Step 19: As soon as the video is uploaded to target folder in S3 the event triggers and the worker start receiving the messages.
+
 Step 20: Loop through each message from the SQS and read each record of the event of message.
+
 Step 21: Get the bucket name & object key(uploaded file name) from the record and pass them to processUploadVideo() service.
+
 step 22: As we already done with download the video into docker /temp folder from S3 by its object key and pass through generate renditions. Save the renditions into docker /output/objectKey folder.
+
 Step 23: Delete the messages from SQS after successfully complete the process.
+
 Step 24: After successfully generate the renditions, now time to upload the whole folder into /processed folder in S3.
+
 Step 25: Connect the s3client and use PuObjectCommand from AWS SDK to uplaad the files & folders with Video-ID.
 
-Step 26: To run locally: node .\src\workers\sqsConsumer.js - It keep subscribing the SQS messages and run complete flow
+Step 26: To run locally: node .\src\workers\sqsConsumer.js - It keep subscribing the SQS messages and run complete flow.
+
+Step 27: Make sure to provide public access to S3 and enough permissions to access the proccessed/ folder so that anyone with the object http URL can access it.
+
