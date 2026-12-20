@@ -9,6 +9,32 @@ Notes
 
 5. Deleting messages: Correct! Our Node.js worker should delete a message only after successful processing, including uploading generated files to S3 and saving the required information in PostgreSQL.
 
+6. Check whether these four settings are enabled:
+    - BlockPublicAcls
+    - IgnorePublicAcls
+    - BlockPublicPolicy
+    - RestrictPublicBuckets
+    
+        aws s3api get-public-access-block --bucket netflix-videos-870329291306-ap-south-1-an
+
+    Update bucket-level public access settings:
+        
+        aws s3api put-public-access-block --bucket netflix-videos-870329291306-ap-south-1-an  --public-access-block-configuration "BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=false,RestrictPublicBuckets=false" 
+
+    Update the bucket policy to: 
+    
+        {
+            "Version": "2012-10-17",
+            "Statement": [
+                {
+                "Sid": "PublicReadProcessedVideos",
+                "Effect": "Allow",
+                "Principal": "*",
+                "Action": "s3:GetObject",
+                "Resource": "arn:aws:s3:::netflix-videos-870329291306-ap-south-1-an/processed/*"
+                }
+            ]
+        }
 
 SQS is not responsible for processing videos. It is responsible for reliably delivering processing jobs to our Node.js worker.
 

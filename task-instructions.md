@@ -137,24 +137,24 @@ Step 11: In order to test the streaming, I created new react app with HLS suppor
       > npm install hls.js
   - In order to initialize instance of HLS stream
     
-        hls = new Hls({
-        startLevel: -1  })
+        hls = new Hls({ startLevel: -1  })
+
   - hls.loadSource("<src_url>:String"), to load the master playlist
-  - hls.attachDedia(<video>:Object), reference of the video tag
+  - hls.attachMedia(<video>:Object), reference of the video tag.
   - We can read different events from HLS to track the stream if any interuption:
-    > Hls.Events.MANIFEST_PARSED  // play the stream here
-    > Hls.Events.LEVEL_SWITCHED
-    > Hls.Events.FRAG_BUFFERED
+        > Hls.Events.MANIFEST_PARSED  // play the stream here
+        > Hls.Events.LEVEL_SWITCHED
+        > Hls.Events.FRAG_BUFFERED
   - hls.destroy(), To destroy the instance after stream is completes
 
 
 Step 12: As the video files are saved in S3 bucket, I need to get the file locally(in temp folder) then generate renditions.
 
 
-Prod Steps:
+## Prod Steps:
 Step 13: Create another service to download the video from s3 bucket and save it into temp folder.
 step 14: Then get the input path of downloaded file and pass it to process video service which will generate reditions and other metadata from the video.
-Step 15: connect docker to AWS services
+Step 15: Connect docker to AWS services
 
     docker run -d `
     --name video-processor `
@@ -173,7 +173,18 @@ Step 15: connect docker to AWS services
     -e AWS_PROFILE=new-aws	        Tells the AWS SDK which profile to use.
 
 Step 16: Verify AWS credentials in docker:
-    docker exec -it video-processor aws sts get-caller-identity
 
-Step 00000000000: Create a SQS event which triggers when a actual video file is uploaded into target folder in S3, in order to initiate the video process task. The above operations to be generated as soon as the video uploaded into S3 bucket specific to a targetted folder(incoming/).
+        > docker exec -it video-processor aws sts get-caller-identity
 
+Step 17: Create a SQS event which triggers when a actual video file is uploaded into target folder in S3, in order to initiate the video process task. The above operations to be generated as soon as the video uploaded into S3 bucket specific to a targetted folder(incoming/).
+
+step 18: Create a worker in Node.JS to keep receiving the SQS messages. Provide QUEUE_URL inside ReceiveMessageCommand of AWS SDK method, identify the event type that is created for ObjectCreated event in S3.
+Step 19: As soon as the video is uploaded to target folder in S3 the event triggers and the worker start receiving the messages.
+Step 20: Loop through each message from the SQS and read each record of the event of message.
+Step 21: Get the bucket name & object key(uploaded file name) from the record and pass them to processUploadVideo() service.
+step 22: As we already done with download the video into docker /temp folder from S3 by its object key and pass through generate renditions. Save the renditions into docker /output/objectKey folder.
+Step 23: Delete the messages from SQS after successfully complete the process.
+Step 24: After successfully generate the renditions, now time to upload the whole folder into /processed folder in S3.
+Step 25: Connect the s3client and use PuObjectCommand from AWS SDK to uplaad the files & folders with Video-ID.
+
+Step 26: To run locally: node .\src\workers\sqsConsumer.js - It keep subscribing the SQS messages and run complete flow

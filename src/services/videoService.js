@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 
 const VIDEO_DIR = '/app/videos'
-const OUTPUT_DIR = '/app/output'
+const OUTPUT_DIR = path.resolve("output");
 
 const getVideoRendition = (inputPath) => {
     // 1. spawn("ffprobe", args) starts ffprobe.
@@ -78,7 +78,7 @@ const findOriginalVideo = async (tempVideoPath, filename) => {               // 
 
 export const processVideo = async (tempVideoPath, filename) => {
 
-    const { renditions} = await findOriginalVideo(tempVideoPath, filename)
+    const { renditions } = await findOriginalVideo(tempVideoPath, filename)
     const videoName = path.parse(filename).name
     const videoOutputDir = path.join(OUTPUT_DIR, videoName)
 
@@ -86,8 +86,8 @@ export const processVideo = async (tempVideoPath, filename) => {
         renditions.map(rendition => {
 
             const outputFolder = path.join(videoOutputDir,rendition.name)
-            console.info(outputFolder,"=============outputFolder")
             const ffmpeg = generateStreamFiles(tempVideoPath, outputFolder, rendition.height)
+
             return new Promise((resolve, reject) => {
                 ffmpeg.stdout.on("data", (data)=>{
                     console.log(data.toString())
@@ -111,11 +111,12 @@ export const processVideo = async (tempVideoPath, filename) => {
         })
     )
     generateMasterPlaylist(videoOutputDir, renditions)
-    console.log(JSON.stringify(platList),"===================platList")
 
     return {
         message: "Video Processing Successfully!",
         masterPlaylist: `${videoName}/master.m3u8`,
+        videoName,
+        videoOutputDir,
         platList
     }
 }
