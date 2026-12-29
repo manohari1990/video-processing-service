@@ -2,3 +2,4 @@
 /videos_bkp
 /output/*
 /temp/*
+.env*

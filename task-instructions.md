@@ -1,13 +1,19 @@
 
+## Generate Adaptive bitrate streaming using FFmpeg CLI commands:
 
 Step 1: Download a video file from S3 bucket using following command:
    
     aws s3 cp "s3://netflix-videos-870329291306-ap-south-1-an/clips/ScreenRecording_12-06-2026 00-42-59_1.mp4" "./videos/movie1.mp4"
 
-Step 2: Create different video quality directories
+Step 2: Create different video quality directories - Here I generated for 1080p quality
 
       ffmpeg -i ".\videos\movie1.mp4" -vf "scale=-2:1080" -c:v libx264 -preset veryfast -b:v 5000k -c:a aac -b:a 128k -force_key_frames "expr:gte(t,n_forced*4)" -f hls -hls_time 4 -hls_playlist_type vod -hls_segment_filename ".\output\1080p\segment_%03d.ts" ".\output\1080p\index.m3u8"
 
+## Automate ABS generation for different renditions:
+
+** Allows users to watch videos on lower bandwidth without interuption. **
+
+# Planning:
 Step 3: Make folder structure
     
     video-processing-service/
@@ -41,6 +47,7 @@ Step 4: Finalize the deployment architecture to: Node.js + FFmpeg + Docker + ECS
         CloudFront CDN
     (Deliver video to React player)
 
+# Implementation:
 Step 5: Create a Node.js video-processing project. Following is the folder structure:
 
     video-processing-service/
@@ -129,6 +136,9 @@ Step 10: One HLS playlist per rendition
   - Generate master.m3u8 using the completed rendition information.
   - Return the master playlist path along with all renditions path in the API response.
 
+
+** React App to test the implemetation **
+
 Step 11: In order to test the streaming, I created new react app with HLS support:
   - Create new react app with react template
       > npm create vite@latest video-hls-demo -- --template react
@@ -146,7 +156,6 @@ Step 11: In order to test the streaming, I created new react app with HLS suppor
         > Hls.Events.LEVEL_SWITCHED
         > Hls.Events.FRAG_BUFFERED
   - hls.destroy(), To destroy the instance after stream is completes
-
 
 Step 12: As the video files are saved in S3 bucket, I need to get the file locally(in temp folder) then generate renditions.
 
@@ -198,3 +207,5 @@ Step 26: To run locally: node .\src\workers\sqsConsumer.js - It keep subscribing
 
 Step 27: Make sure to provide public access to S3 and enough permissions to access the proccessed/ folder so that anyone with the object http URL can access it.
 
+
+![alt text](image-3.png)

@@ -16,6 +16,7 @@
     "@aws-sdk/client-sts": "^3.1194.0",
     "cors": "^2.8.6",
     "express": "^5.3.0",
-    "mime-type": "^5.0.4"
+    "mime-type": "^5.0.4",
+    "mssql": "^12.8.9"
   }
 }

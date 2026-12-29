@@ -8,7 +8,9 @@ const sqsClient = new SQSClient({
 })
 
 // SQS queue URL
-const QUEUE_URL = "https://sqs.ap-south-1.amazonaws.com/870329291306/video-processing-queue"
+const QUEUE_URL = "https://sqs.ap-south-1.amazonaws.com/870329291306/video-processing-queue"//process.env.QUEUE_URL
+console.log(QUEUE_URL,"==============QUEUE_URL")
+const S3_BUCKET_URL='https://netflix-videos-870329291306-ap-south-1-an.s3.ap-south-1.amazonaws.com'
 
 // Receive messages
 export const receiveMessages = async () => {
@@ -16,15 +18,7 @@ export const receiveMessages = async () => {
 
     while (true) {
         try {
-            const command = new ReceiveMessageCommand({
-                QueueUrl: QUEUE_URL,
-                MaxNumberOfMessages: 1,                     // Receive one video job at a time initially
-                WaitTimeSeconds: 20,                        // Wait up to 20 seconds for a message
-                VisibilityTimeout: 900,                     // Initial visibility timeout: 15 minutes
-                AttributeNames: ["ApproximateReceiveCount"]
-            });
-
-            const response = await sqsClient.send(command);
+            const response = await handleMessages()
             if (!response.Messages || response.Messages.length === 0) {
                 console.log("No messages available!")
                 continue;
@@ -35,31 +29,11 @@ export const receiveMessages = async () => {
             for (const msg of response.Messages) {
                 try {
                     const event = JSON.parse(msg.Body)
-
                     // Extract S3 event records
-                    for (const record of event.Records || []) {
-                        const eventName = record.eventName
-                        // Process only completed object uploads
-                        if (!eventName?.startsWith("ObjectCreated:")) {
-                            continue;
-                        }
-
-                        const bucketName = record.s3.bucket.name
-                        // S3 object keys are URL encoded
-                        const objectKey = decodeURIComponent(
-                            record.s3.object.key.replace(/\+/g, " ")
-                        )
-
-                        // Download and generate renditions
-                        const result = await processUploadedVideo(bucketName, objectKey)
-
-                        conversionInfo = {
-                            MessageId: msg.MessageId,
-                            EventName: eventName,
-                            BucketName: bucketName,
-                            ObjectKey: objectKey,
-                            ProcessResult: result
-                        }
+                    conversionInfo = await handleRecords(event)
+                    conversionInfo = {
+                        ...conversionInfo, 
+                        MessageId: msg.MessageId
                     }
 
                     // Delete message after successful processing
@@ -84,6 +58,16 @@ export const receiveMessages = async () => {
             if(renditionStatus){
                 try{
                     await uploadRenditions(conversionInfo.ProcessResult.videoOutputDir, conversionInfo.ProcessResult.videoName, conversionInfo.BucketName)
+
+                    // const videoData = {
+                    //     original_video_url: `${S3_BUCKET_URL}/${conversionInfo.ObjectKey}`,
+                    //     master_playlist_url: `${S3_BUCKET_URL}/processed/${conversionInfo.ProcessResult.masterPlaylist}`,
+                    //     thumbnail_url: '',
+                    //     duration: 150.20,//metadata.duration,
+                    //     resolution: '1920x1280' //`${metadata.width}x${metadata.height}`
+                    // };
+                    // const savedVideo = await saveRecord(videoData);
+                    // console.log("Saved video ID:", savedVideo.video_id);
                 }catch(uploadError){
                     console.error("Upload playlist Error: ", uploadError)
                 }
@@ -92,6 +76,45 @@ export const receiveMessages = async () => {
             console.error("SQS Error: ", e)
             // Avoid rapid repeated requests if polling encounters an error
             await new Promise(resolve => setTimeout(resolve, 5000));
+        }
+    }
+}
+
+const handleMessages = async() => {
+    const command = new ReceiveMessageCommand({
+        QueueUrl: QUEUE_URL,
+        MaxNumberOfMessages: 1,                     // Receive one video job at a time initially
+        WaitTimeSeconds: 20,                        // Wait up to 20 seconds for a message
+        VisibilityTimeout: 900,                     // Initial visibility timeout: 15 minutes
+        AttributeNames: ["ApproximateReceiveCount"]
+    });
+
+    const response = await sqsClient.send(command);
+    return response
+}
+
+const handleRecords = async(event) => {
+    for (const record of event.Records || []) {
+        const eventName = record.eventName
+        // Process only completed object uploads
+        if (!eventName?.startsWith("ObjectCreated:")) {
+            continue;
+        }
+
+        const bucketName = record.s3.bucket.name
+        // S3 object keys are URL encoded
+        const objectKey = decodeURIComponent(
+            record.s3.object.key.replace(/\+/g, " ")
+        )
+
+        // Download and generate renditions
+        const result = await processUploadedVideo(bucketName, objectKey)
+
+        return {
+            EventName: eventName,
+            BucketName: bucketName,
+            ObjectKey: objectKey,
+            ProcessResult: result
         }
     }
 }

@@ -1,4 +1,5 @@
-import { spawn } from 'child_process'; // to allow Node.js to start another program
+import { spawn, execFile } from 'child_process'; // to allow Node.js to start another program
+import { promisify } from 'util';
 import fs from 'fs';
 import path from 'path';
 
@@ -112,6 +113,10 @@ export const processVideo = async (tempVideoPath, filename) => {
     )
     generateMasterPlaylist(videoOutputDir, renditions)
 
+    const videoMeta = await getVideoMetadata(tempVideoPath)
+    const videoThumbnail = await generateThumbnail(tempVideoPath)
+    console.log(videoMeta,"=============videoMeta")
+
     return {
         message: "Video Processing Successfully!",
         masterPlaylist: `${videoName}/master.m3u8`,
@@ -120,6 +125,40 @@ export const processVideo = async (tempVideoPath, filename) => {
         platList
     }
 }
+
+const getVideoMetadata = async(inputPath) => {
+    const execFileAsync = promisify(execFile)
+
+    const { stdout } = await execFileAsync('ffprobe',[
+        '-v', 'error',
+        '-select_streams', 'v:0',
+        '-show_entries',
+        'stream=width,height,codec_name,bit_rate:format=duration',
+        '-of', 'json',
+        inputPath
+    ]);
+
+    const data = JSON.parse(stdout);
+    const videoStream = data.streams?.[0]
+    if(!videoStream){
+        throw new Error("No video Stream found")
+    }
+    const duration = Number(data.format?.duration);
+    return {
+        duration: Number(duration.toFixed(2)),
+        width: videoStream.width,
+        height: videoStream.height,
+        resolution: `${videoStream.width}x${videoStream.height}`,
+        codec: videoStream.codec_name,
+        bitrate: Number(videoStream.bit_rate || 0)
+    };
+}
+
+// Generate thumbnail using FFmpeg
+const generateThumbnail = async(inputPath, outputDir, duration) => {
+
+}
+
 
 const generateMasterPlaylist = (outputFolder, renditions) => {
     console.log(outputFolder,"========outputFolder")
@@ -137,7 +176,6 @@ const generateMasterPlaylist = (outputFolder, renditions) => {
     fs.writeFileSync(masterPath, masterContent)
     console.log("Master Playlist created: ", masterPath)
 }
-
 
 const generateStreamFiles = (inputPath, outputFolder, height) => {
 

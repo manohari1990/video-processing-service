@@ -7,10 +7,7 @@ const s3Client = new S3Client({
 })
 
 const getAllFiles = (localPath, arrayOfFiles = []) => {
-    console.log(localPath,"=============localPath")
     const files = fs.readdirSync(localPath)
-    // console.log(files,"============= files")
-    // console.log(files.length,"=================file count")
 
     if(files.length == 0) return;
     files.forEach((file)=>{                         // Gets all files recursively
@@ -46,12 +43,13 @@ export const uploadRenditions = async (localPath, videoId, bucketName, s3Prefix 
                 Body: fileStream
             })
 
-            return s3Client.send(command).then(()=>{
+            return s3Client.send(command).then(async()=>{
                 console.log(`Uploaded: ${s3Key}`)
             })
         })
 
-        await Promise.all(uploadPromises)
+        const tt = await Promise.all(uploadPromises)
+        console.log(tt)
         console.log("All files uploaded successfully!")
     }catch(error){
         console.error(error)
