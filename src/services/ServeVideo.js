@@ -11,7 +11,7 @@ const ServeVideo = async(req) => {
     const fileName = req.body['filename']
     try{  
         const {tempVideoPath, tempFileName} = await downloadVideo(BUCKET_NAME, `${FILE_PREFIX}/${fileName}`)
-        console.log(tempVideoPath, tempFileName,"==================== tempVideoPath, tempFileName")
+        // console.log(tempVideoPath, tempFileName,"==================== tempVideoPath, tempFileName")
         const generatedStrem = await processVideo(tempVideoPath, tempFileName)
         return {tempVideoPath, generatedStrem}
     }catch(e){

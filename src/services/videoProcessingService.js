@@ -13,8 +13,8 @@ export const processUploadedVideo = async (bucketName, objectKey) => {
 
     // 2. Extract original filename
     const filename = path.basename(tempFileName);
-    console.log("TempFilePath: ", filename)
-    console.log("tempVideoPath: ", tempVideoPath)
+    // console.log("TempFilePath: ", filename)
+    // console.log("tempVideoPath: ", tempVideoPath)
     // 3. Generate video renditions
     const result = await processVideo(tempVideoPath, filename);
 

@@ -3,3 +3,4 @@
 /output/*
 /temp/*
 .env*
+pending.txt

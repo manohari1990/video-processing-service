@@ -49,7 +49,7 @@ export const uploadRenditions = async (localPath, videoId, bucketName, s3Prefix 
         })
 
         const tt = await Promise.all(uploadPromises)
-        console.log(tt)
+        // console.log(tt)
         console.log("All files uploaded successfully!")
     }catch(error){
         console.error(error)

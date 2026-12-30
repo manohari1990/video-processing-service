@@ -1,6 +1,7 @@
 import { SQSClient, ReceiveMessageCommand, DeleteMessageCommand } from '@aws-sdk/client-sqs';
 import { processUploadedVideo } from '../services/videoProcessingService.js'
 import { uploadRenditions } from '../services/s3UploadService.js';
+import { saveRecord } from '../database.js'
 
 // Initialize SQS client
 const sqsClient = new SQSClient({
@@ -9,7 +10,7 @@ const sqsClient = new SQSClient({
 
 // SQS queue URL
 const QUEUE_URL = "https://sqs.ap-south-1.amazonaws.com/870329291306/video-processing-queue"//process.env.QUEUE_URL
-console.log(QUEUE_URL,"==============QUEUE_URL")
+// console.log(QUEUE_URL,"==============QUEUE_URL")
 const S3_BUCKET_URL='https://netflix-videos-870329291306-ap-south-1-an.s3.ap-south-1.amazonaws.com'
 
 // Receive messages
@@ -54,22 +55,22 @@ export const receiveMessages = async () => {
                     // SQS can retry it after the visibility timeout.
                 }
             }
-            console.log(conversionInfo,"===========conversionInfo")
+            // console.log(conversionInfo,"===========conversionInfo")
             if(renditionStatus){
                 try{
                     await uploadRenditions(conversionInfo.ProcessResult.videoOutputDir, conversionInfo.ProcessResult.videoName, conversionInfo.BucketName)
-
-                    // const videoData = {
-                    //     original_video_url: `${S3_BUCKET_URL}/${conversionInfo.ObjectKey}`,
-                    //     master_playlist_url: `${S3_BUCKET_URL}/processed/${conversionInfo.ProcessResult.masterPlaylist}`,
-                    //     thumbnail_url: '',
-                    //     duration: 150.20,//metadata.duration,
-                    //     resolution: '1920x1280' //`${metadata.width}x${metadata.height}`
-                    // };
-                    // const savedVideo = await saveRecord(videoData);
-                    // console.log("Saved video ID:", savedVideo.video_id);
+                    console.log("======================UPLOADED VIDEOS=======================")
                 }catch(uploadError){
                     console.error("Upload playlist Error: ", uploadError)
+                }
+                try{
+                    const videoData = preparePayload(conversionInfo)
+                    console.log(videoData,"==============DB DATA==================")
+                    const savedVideo = await saveRecord(videoData);
+                    console.log("Saved video ID:", savedVideo.video_id);
+                    console.log("=================================================")
+                }catch(e){
+                    console.error("DB error: ", e)
                 }
             }
         } catch (e) {
@@ -77,6 +78,18 @@ export const receiveMessages = async () => {
             // Avoid rapid repeated requests if polling encounters an error
             await new Promise(resolve => setTimeout(resolve, 5000));
         }
+    }
+}
+
+const preparePayload = (videoInfo) => {
+    return {
+        original_video_url: `${S3_BUCKET_URL}/${videoInfo.ObjectKey}`,
+        master_playlist_url: `${S3_BUCKET_URL}/processed/${videoInfo.ProcessResult.masterPlaylist}`,
+        thumbnail_url: `${S3_BUCKET_URL}/processed/${videoInfo.ProcessResult.videoThumbnail}`,
+        duration: videoInfo.ProcessResult.videoMeta.duration,
+        resolution: `${videoInfo.ProcessResult.videoMeta.resolution}`,
+        processing_status: 'READY',
+        messageId: `${videoInfo.MessageId}`
     }
 }
 

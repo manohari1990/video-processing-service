@@ -5,6 +5,7 @@ import path from 'path';
 
 const VIDEO_DIR = '/app/videos'
 const OUTPUT_DIR = path.resolve("output");
+const execFileAsync = promisify(execFile)
 
 const getVideoRendition = (inputPath) => {
     // 1. spawn("ffprobe", args) starts ffprobe.
@@ -57,7 +58,7 @@ const getVideoRendition = (inputPath) => {
 }
 
 const getSupportedRendition = (originalHeight) => {
-    console.log(originalHeight)
+    // console.log(originalHeight)
     const availableRenditions = [
         { name: "1080p", height: 1080, bandwidth: 5500000 },
         { name: "720p", height: 720, bandwidth: 2800000 },
@@ -73,7 +74,7 @@ const findOriginalVideo = async (tempVideoPath, filename) => {               // 
     const videoMeta = await getVideoRendition(tempVideoPath)
     const videoStream = videoMeta.streams.find(stream => stream.codec_type === 'video')
     const renditions = getSupportedRendition(videoStream.height)
-    console.log(renditions,"================Height")
+    // console.log(renditions,"================Height")
     return { renditions }
 }
 
@@ -82,6 +83,7 @@ export const processVideo = async (tempVideoPath, filename) => {
     const { renditions } = await findOriginalVideo(tempVideoPath, filename)
     const videoName = path.parse(filename).name
     const videoOutputDir = path.join(OUTPUT_DIR, videoName)
+    const videoMeta = await getVideoMetadata(tempVideoPath)
 
     const platList = await Promise.all(
         renditions.map(rendition => {
@@ -112,23 +114,21 @@ export const processVideo = async (tempVideoPath, filename) => {
         })
     )
     generateMasterPlaylist(videoOutputDir, renditions)
-
-    const videoMeta = await getVideoMetadata(tempVideoPath)
-    const videoThumbnail = await generateThumbnail(tempVideoPath)
-    console.log(videoMeta,"=============videoMeta")
+    const videoThumbnail = await generateThumbnail(tempVideoPath, `${videoOutputDir}/thumb.jpg`)
+    // console.log(videoThumbnail,"=============videoMeta")
 
     return {
         message: "Video Processing Successfully!",
         masterPlaylist: `${videoName}/master.m3u8`,
         videoName,
         videoOutputDir,
-        platList
+        platList,
+        videoMeta,
+        videoThumbnail
     }
 }
 
 const getVideoMetadata = async(inputPath) => {
-    const execFileAsync = promisify(execFile)
-
     const { stdout } = await execFileAsync('ffprobe',[
         '-v', 'error',
         '-select_streams', 'v:0',
@@ -144,8 +144,9 @@ const getVideoMetadata = async(inputPath) => {
         throw new Error("No video Stream found")
     }
     const duration = Number(data.format?.duration);
+
     return {
-        duration: Number(duration.toFixed(2)),
+        duration: !Number.isFinite(duration) ? 0 : Number(duration.toFixed(2)),
         width: videoStream.width,
         height: videoStream.height,
         resolution: `${videoStream.width}x${videoStream.height}`,
@@ -155,13 +156,20 @@ const getVideoMetadata = async(inputPath) => {
 }
 
 // Generate thumbnail using FFmpeg
-const generateThumbnail = async(inputPath, outputDir, duration) => {
-
+const generateThumbnail = async(inputPath, outputDir, timeStamp= '00:00:03') => {
+    await execFileAsync('ffmpeg', [
+        '-ss', timeStamp,                   // Fast seek before reading input
+        '-i', inputPath,                    // Remote video url
+        '-frames:v', '1',                   // Extract a single frame
+        '-q:v', '2',                        // High JPEG quality (1-31 - lower is better)
+        '-y',                               // Overwrite output file if it exists
+        outputDir
+    ])
+    return outputDir
 }
 
-
 const generateMasterPlaylist = (outputFolder, renditions) => {
-    console.log(outputFolder,"========outputFolder")
+    // console.log(outputFolder,"========outputFolder")
 
     let masterContent = "#EXTM3U\n";
     masterContent += "#EXT-X-VERSION:3\n\n";
@@ -170,11 +178,11 @@ const generateMasterPlaylist = (outputFolder, renditions) => {
         masterContent += `#EXT-X-STREAM-INF:BANDWIDTH=${rendition.bandwidth}\n`
         masterContent += `${rendition.name}/index.m3u8\n\n`
     });
-    console.log(masterContent,"===========masterContent")
+    // console.log(masterContent,"===========masterContent")
 
     const masterPath = path.join(outputFolder, "master.m3u8")
     fs.writeFileSync(masterPath, masterContent)
-    console.log("Master Playlist created: ", masterPath)
+    // console.log("Master Playlist created: ", masterPath)
 }
 
 const generateStreamFiles = (inputPath, outputFolder, height) => {

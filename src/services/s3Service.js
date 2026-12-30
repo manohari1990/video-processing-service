@@ -17,7 +17,7 @@ import {pipeline} from 'stream/promises';
 
 
 export const downloadVideo = async (BucketName, objectKey) => {
-    console.log(BucketName, objectKey)
+    // console.log(BucketName, objectKey)
     const command = new GetObjectCommand({
         Bucket: BucketName,
         Key: objectKey
@@ -40,7 +40,7 @@ export const downloadVideo = async (BucketName, objectKey) => {
         fs.createWriteStream(tempVideoPath)
     )
 
-    console.log("Video Download: ", tempVideoPath);
+    // console.log("Video Download: ", tempVideoPath);
     return {tempVideoPath, tempFileName}
 }
 
